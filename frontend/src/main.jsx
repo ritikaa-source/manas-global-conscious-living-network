@@ -97,7 +97,7 @@ function App() {
       const response = await fetch(`${API}/api/tts`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text })
       });
-      if (!response.ok) throw new Error('Neural TTS is not configured or unavailable');
+      if (response.status === 204 || !response.ok) { throw new Error('Neural TTS unavailable; using browser voice');}
       const audioBlob = await response.blob();
       const audioUrl = URL.createObjectURL(audioBlob);
       const audio = new Audio(audioUrl); audioRef.current = audio;
@@ -117,16 +117,16 @@ function App() {
   async function processVoice(text, context='general') {
     const updateReply = context === 'goodwill' ? setShubhReply : setVoiceReply;
     const clean = text.trim(); if (!clean || thinking) return;
-    latestVoiceRef.current = clean; setLastHeard(clean); setThinking(true); setVoiceError(''); setVoiceReply('Let me reflect on what you shared…');
+    latestVoiceRef.current = clean; setLastHeard(clean); setThinking(true); setVoiceError(''); updateReply('Let me reflect on what you shared…');
     try {
       const message = context === 'goodwill' ? `Help me cultivate goodwill and a kind response based on this: ${clean}` : clean;
       const data = await api('/chat', { method: 'POST', body: JSON.stringify({ message, language: 'en', save_reflection: false, history: conversationRef.current.slice(-8) }) });
       const reply = data.reply || 'I am listening. Could you tell me a little more about what matters most to you in this?';
       conversationRef.current = [...conversationRef.current, { role: 'user', content: clean }, { role: 'assistant', content: reply }].slice(-12);
-      setMode(data.mode); setVoiceReply(reply); speak(reply);
+      setMode(data.mode); updateReply(reply); speak(reply);
     } catch (error) {
       const fallback = `I heard you say: “${clean}”. Your thought matters. I’m having trouble reaching the reflection service right now. Please check the service and try again.`;
-      setVoiceReply(fallback);
+      updateReply(fallback);
       setVoiceError(error?.message || 'The reflection request failed. Please check the MANAS backend and try again.');
     } finally { setThinking(false); }
   }
